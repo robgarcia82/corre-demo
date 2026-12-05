@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#05070d" />
+    <meta name="robots" content="noindex" />
+    <title>Corre · demo do personagem</title>
+    <style>#comeca{z-index:5;color:#ffd23a;cursor:pointer;background:#05070db8;border:0;font:600 22px/1.3 system-ui,sans-serif;position:fixed;inset:0}#comeca[hidden]{display:none}</style>
+    <script type="module" crossorigin src="/corre-demo/assets/demo-C53k-4nm.js"></script>
+    <link rel="modulepreload" crossorigin href="/corre-demo/assets/base-COb3HnVX.js">
+    <link rel="modulepreload" crossorigin href="/corre-demo/assets/fogo-CyGXZs18.js">
+    <link rel="modulepreload" crossorigin href="/corre-demo/assets/som-D25VzOnK.js">
+    <link rel="stylesheet" crossorigin href="/corre-demo/assets/rua-CXbRQ9vu.css">
+  </head>
+  <body>
+    <div id="palco"><canvas id="tela" width="480" height="270"></canvas></div>
+    <button id="comeca" hidden>Clique ou aperte qualquer tecla para começar</button>
+    <p id="teclas"><b>Setas</b> ou <b>WASD</b> andam para os lados e em profundidade · <b>K</b> soca (aperte em sequência: jab e direto se alternam, o quinto é o gancho) · <a href="anima.html">Abrir a ferramenta de animações</a> · <a href="sons.html">Ferramenta de sons</a> · <a href="demo.html?debug=1">Ver limites do chão</a></p>
+    <div id="toque">
+      <div class="esq">
+        <button data-b="1" aria-label="Para o fundo"><i class="cima"></i></button>
+        <button data-b="2" aria-label="Para a frente"><i class="baixo"></i></button>
+      </div>
+      <div class="dir">
+        <button data-b="4" aria-label="Esquerda"><i class="esq-s"></i></button>
+        <button data-b="8" aria-label="Direita"><i class="dir-s"></i></button>
+      </div>
+    </div>
+  </body>
+</html>

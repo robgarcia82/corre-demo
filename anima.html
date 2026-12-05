@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Corre · animações</title>
+    <script type="module" crossorigin src="/corre-demo/assets/anima-G2V5jeas.js"></script>
+    <link rel="modulepreload" crossorigin href="/corre-demo/assets/base-COb3HnVX.js">
+    <link rel="modulepreload" crossorigin href="/corre-demo/assets/fogo-CyGXZs18.js">
+    <link rel="stylesheet" crossorigin href="/corre-demo/assets/lab-BETFfII0.css">
+  </head>
+  <body>
+    <header>
+      <h1>Animações</h1>
+      <span id="estado">Tudo salvo</span>
+      <button id="desfazer" title="Desfazer (Ctrl+Z)">Desfazer</button>
+      <button id="refazer" title="Refazer (Ctrl+Shift+Z)">Refazer</button>
+      <button id="salvar" class="forte">Salvar</button>
+      <a href="sons.html">Sons</a>
+      <a href="demo.html">Abrir a demo</a>
+    </header>
+    <main>
+      <aside id="colLista">
+        <h2>Animações</h2>
+        <select id="lista" size="12"></select>
+        <div class="linha">
+          <button id="nova">Nova</button>
+          <button id="duplicar">Duplicar</button>
+          <button id="renomear">Renomear</button>
+          <button id="apagar">Apagar</button>
+        </div>
+        <label>Folha de sprites <select id="folha"></select></label>
+        <label class="marca"><input type="checkbox" id="repete" /> Repete (volta ao começo)</label>
+        <p class="nota" id="resumo"></p>
+        <h2>Folhas</h2>
+        <ul id="folhas"></ul>
+        <div class="linha"><button id="novaFolha">Adicionar folha</button></div>
+      </aside>
+
+      <section id="colPalco">
+        <canvas id="previa" width="420" height="340"></canvas>
+        <div class="linha centro">
+          <button id="primeiro">Primeiro</button>
+          <button id="anterior">Anterior</button>
+          <button id="tocar" class="forte">Tocar</button>
+          <button id="proximo">Próximo</button>
+          <label>Velocidade
+            <select id="veloc"><option value="1">1×</option><option value="0.5">1/2</option><option value="0.25">1/4</option><option value="0.1">1/10</option></select>
+          </label>
+          <label>Zoom
+            <select id="zoom"><option>2</option><option>3</option><option>4</option><option selected>6</option><option>8</option></select>
+          </label>
+        </div>
+        <div class="linha centro">
+          <label class="marca"><input type="checkbox" id="verApoio" checked /> Mostrar o apoio e o chão</label>
+          <label class="marca"><input type="checkbox" id="espelha" /> Espelhar</label>
+          <label class="marca"><input type="checkbox" id="fantasma" /> Quadro anterior por baixo</label>
+          <label class="marca" title="Efeitos que o jogo desenha por cima da animação, como o fogo do gancho"><input type="checkbox" id="verEfeito" checked /> Efeitos do jogo</label>
+        </div>
+        <h2>Quadros <small id="tempoTotal"></small></h2>
+        <div class="linha">
+          <label title="Põe o mesmo tempo em todos os quadros desta animação">Quadros por segundo <select id="qps"></select></label>
+        </div>
+        <div id="tira"></div>
+        <div class="linha">
+          <button id="qNovo">Novo quadro</button>
+          <button id="qEsq">Mover para trás</button>
+          <button id="qDir">Mover para a frente</button>
+          <button id="qApagar">Apagar quadro</button>
+        </div>
+        <p class="nota">Clique na prévia para marcar o ponto de apoio (o pé). Atalhos: espaço toca e para, vírgula e ponto mudam de quadro, Ctrl+Z desfaz e Ctrl+Shift+Z refaz.</p>
+      </section>
+
+      <aside id="colQuadro">
+        <h2>Quadro <span id="qNum"></span></h2>
+        <div class="campos">
+          <label>x <input type="number" id="f_x" /></label>
+          <label>y <input type="number" id="f_y" /></label>
+          <label>largura <input type="number" id="f_w" min="1" /></label>
+          <label>altura <input type="number" id="f_h" min="1" /></label>
+          <label>apoio x <input type="number" id="f_px" /></label>
+          <label>apoio y <input type="number" id="f_py" /></label>
+          <label>tempo (passos de 1/60 s) <input type="number" id="f_dur" min="1" /></label>
+        </div>
+        <div class="linha">
+          <button id="apoioTodos">Usar este apoio em todos</button>
+          <button id="durTodos">Usar este tempo em todos</button>
+        </div>
+        <h2>Folha <small>arraste para marcar o pedaço do quadro</small></h2>
+        <div id="folhaCaixa"><canvas id="folhaTela"></canvas></div>
+        <h2>Fatiar em grade</h2>
+        <div class="campos">
+          <label>largura <input type="number" id="g_w" value="32" min="1" /></label>
+          <label>altura <input type="number" id="g_h" value="48" min="1" /></label>
+          <label>começa em x <input type="number" id="g_x" value="0" min="0" /></label>
+          <label>começa em y <input type="number" id="g_y" value="0" min="0" /></label>
+          <label>quantos <input type="number" id="g_n" value="4" min="1" /></label>
+          <label>tempo <input type="number" id="g_dur" value="6" min="1" /></label>
+        </div>
+        <div class="linha"><button id="fatiar">Trocar os quadros pela grade</button></div>
+      </aside>
+    </main>
+  </body>
+</html>
