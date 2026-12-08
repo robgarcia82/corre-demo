@@ -30,6 +30,8 @@
   #quadro { flex: 1; display: flex; gap: 12px; padding: 14px 16px; overflow-x: auto; align-items: flex-start; }
   .coluna { flex: 0 0 280px; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; display: flex; flex-direction: column; max-height: 100%; }
   .coluna h2 { font-size: 13px; margin: 0; padding: 10px 12px 6px; display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fraco); }
+  .coluna h2 { align-items: center; gap: 8px; }
+  .coluna h2 .conta { margin-left: auto; }
   .lista { padding: 4px 8px; overflow-y: auto; min-height: 30px; flex: 1; }
   .coluna.alvo { border-color: var(--destaque); }
   .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 9px 10px; margin: 0 0 8px; cursor: pointer; }
@@ -42,7 +44,7 @@
   .ficha { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--borda); color: var(--fraco); }
   .ficha.marco { color: var(--destaque); border-color: #5a4a14; }
   .ficha.quem { color: var(--ok); border-color: #24492f; }
-  .novo { margin: 0 8px 8px; text-align: left; color: var(--fraco); background: none; border-style: dashed; }
+  .novo { margin: 2px 8px 6px; text-align: left; color: var(--fraco); background: none; border-style: dashed; }
   dialog { background: var(--painel); color: var(--texto); border: 1px solid var(--borda); border-radius: 12px; padding: 18px; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
   dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
   dialog.solta { border-color: var(--ok); }
@@ -96,6 +98,7 @@
 
 <header id="topo" hidden>
   <h1><span>Corre</span> · quadro</h1>
+  <button id="novo-topo" class="principal">+ Novo cartão</button>
   <select id="f-quem" aria-label="Filtrar por pessoa"></select>
   <select id="f-marco" aria-label="Filtrar por marco"></select>
   <span id="estado" role="status"></span>
@@ -211,8 +214,8 @@ function desenha() {
   $('quadro').replaceChildren(...Q.colunas.map((col) => {
     const cartoes = Q.cartoes.filter((c) => c.coluna === col.id && passa(c))
     const lista = el('div', { className: 'lista' }, ...cartoes.map(cartao))
-    const caixa = el('section', { className: 'coluna' }, el('h2', null, col.nome, el('span', { textContent: cartoes.length })), lista,
-      el('button', { className: 'novo', textContent: '+ cartão', onclick: () => abre('', col.id) }))
+    const caixa = el('section', { className: 'coluna' }, el('h2', null, col.nome, el('span', { className: 'conta', textContent: cartoes.length })),
+      el('button', { className: 'novo', textContent: '+ Adicionar cartão', onclick: () => abre('', col.id) }), lista)
     caixa.dataset.coluna = col.id
     arrastavelColuna(caixa, lista)
     return caixa
@@ -464,6 +467,7 @@ async function atualiza() {
   try { await carrega(); if (sha !== antes) desenha(); if ($('estado').classList.contains('erro') || $('estado').textContent === 'Carregando…') estado('') } catch (e) { estado('Não atualizou: ' + explica(e), true) }
 }
 $('atualiza').onclick = async () => { estado('Carregando…'); await atualiza(); if (!$('estado').classList.contains('erro')) estado('Atualizado') }
+$('novo-topo').onclick = () => abre('', 'fazer')
 $('f-quem').onchange = $('f-marco').onchange = desenha
 setInterval(() => { if (!document.hidden) atualiza() }, 45000)
 addEventListener('visibilitychange', () => { if (!document.hidden) atualiza() })
