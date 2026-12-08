@@ -67,22 +67,22 @@
 <section id="entrada" hidden>
   <h1>Corre · quadro</h1>
   <div id="e-normal">
-    <p>O quadro de tarefas do Corre. Para entrar, diga quem é você e a senha do quadro.</p>
+    <p>O quadro de tarefas do Corre. Para entrar, diga quem é você e o PIN.</p>
     <label for="e-nome">Seu nome</label>
     <input id="e-nome" autocomplete="name" placeholder="Roberto ou Renato" />
-    <label for="e-senha">Senha do quadro</label>
+    <label for="e-senha">PIN</label>
     <input id="e-senha" type="password" inputmode="numeric" autocomplete="off" />
     <div class="botoes"><button class="principal" id="e-entrar">Entrar</button></div>
   </div>
   <div id="e-config" hidden>
-    <p>Primeira configuração (só o dono do repositório faz, uma vez). A chave do GitHub fica guardada no repositório do quadro, trancada com a senha; quem souber a senha entra.</p>
+    <p>Ligar a gravação (só o dono do repositório faz, uma vez). Sem isso o quadro abre só para leitura. A chave do GitHub fica guardada no repositório do quadro, trancada com o PIN; depois disso quem souber o PIN edita.</p>
     <label for="g-nome">Seu nome</label>
     <input id="g-nome" autocomplete="name" />
     <label for="g-chave">Chave do GitHub (token)</label>
     <input id="g-chave" type="password" autocomplete="off" />
-    <label for="g-senha">Senha do quadro</label>
+    <label for="g-senha">PIN</label>
     <input id="g-senha" type="password" inputmode="numeric" autocomplete="off" />
-    <div class="botoes"><button class="principal" id="g-salva">Configurar</button></div>
+    <div class="botoes"><button class="principal" id="g-salva">Ligar gravação</button><button id="g-volta">Voltar</button></div>
     <details>
       <summary>Como criar a chave</summary>
       <ol>
@@ -102,6 +102,7 @@
   <select id="f-quem" aria-label="Filtrar por pessoa"></select>
   <select id="f-marco" aria-label="Filtrar por marco"></select>
   <span id="estado" role="status"></span>
+  <button id="liga" hidden title="O quadro está só para leitura">Só leitura · ligar gravação</button>
   <button id="atualiza">Atualizar</button>
   <button id="sair" class="liso">Sair</button>
 </header>
@@ -143,7 +144,13 @@ const NA_MAQUINA = ['localhost', '127.0.0.1'].includes(location.hostname)
 const API = NA_MAQUINA && /^http:\/\/localhost:\d+$/.test(PARAM.get('api') || '') ? PARAM.get('api') : 'https://api.github.com'
 const $ = (id) => document.getElementById(id)
 const guarda = (k, v) => (v === undefined ? localStorage.getItem('quadro.' + k) || '' : v === null ? localStorage.removeItem('quadro.' + k) : localStorage.setItem('quadro.' + k, v))
-let chave = guarda('chave'), nome = guarda('nome')
+let chave = guarda('chave'), nome = guarda('nome') // sem chave o quadro abre só para leitura
+const PIN = '4da5579f433f07b5d7b1565fc1f1b89411aeb048eafd82a2ce964bbda900d907' // SHA-256 de "corre-quadro:" + PIN. Tranca de enfeite: o repositório do quadro é público.
+const CRU = API === 'https://api.github.com' ? `https://raw.githubusercontent.com/${REPO}/${RAMO}/` : `${API}/raw/`
+async function pinCerto(s) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('corre-quadro:' + s))
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('') === PIN
+}
 let Q = null, sha = '', ocupado = 0, aberto = null // aberto: id do cartão na ficha ('' = novo)
 
 // ── GitHub ──
@@ -151,15 +158,23 @@ function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000)
 const deB64 = (t) => Uint8Array.from(atob(t.replace(/\s/g, '')), (c) => c.charCodeAt(0))
 const caminho = (p) => p.split('/').map(encodeURIComponent).join('/')
 async function gh(metodo, rota, corpo, cru) {
+  if (!chave && metodo !== 'GET') { const e = new Error('só leitura'); e.leitura = true; throw e }
   const r = await fetch(`${API}/repos/${REPO}/${rota}`, {
     method: metodo, cache: 'no-store',
-    headers: { Authorization: `Bearer ${chave}`, Accept: cru ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    headers: { ...(chave ? { Authorization: `Bearer ${chave}` } : {}), Accept: cru ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     body: corpo ? JSON.stringify(corpo) : undefined,
   })
   if (!r.ok) { const e = new Error(`GitHub respondeu ${r.status}`); e.status = r.status; throw e }
   return cru ? r.blob() : r.status === 204 ? null : r.json()
 }
 async function carrega() {
+  if (!chave) { // só leitura: lê o arquivo público direto, sem gastar o limite da API
+    const r = await fetch(`${CRU}quadro.json?t=${Date.now()}`, { cache: 'no-store' })
+    if (!r.ok) { const e = new Error(`GitHub respondeu ${r.status}`); e.status = r.status; throw e }
+    const t = await r.text()
+    if (t !== sha) { Q = JSON.parse(t); sha = t }
+    return
+  }
   const j = await gh('GET', `contents/quadro.json?ref=${RAMO}`)
   const texto = j.content ? j.content : (await gh('GET', `git/blobs/${j.sha}`)).content // acima de 1 MB o conteúdo vem pelo blob
   Q = JSON.parse(new TextDecoder().decode(deB64(texto)))
@@ -167,6 +182,7 @@ async function carrega() {
 }
 /** Toda mudança é uma função aplicada em cima do quadro mais novo: se o parceiro salvou no meio, busca de novo e reaplica. */
 async function muda(fn, mensagem) {
+  if (!chave) { estado('Não salvou: o quadro está só para leitura. Falta ligar a gravação.', true); return }
   ocupado++
   estado('Salvando…')
   try {
@@ -187,7 +203,7 @@ async function muda(fn, mensagem) {
     try { await carrega() } catch {}
   } finally { ocupado--; desenha() }
 }
-const explica = (e) => e.status === 401 ? 'a chave do GitHub guardada no quadro não vale mais; o dono precisa configurar de novo (abra o quadro com ?configura=1 no fim do endereço).' : e.status === 403 || e.status === 404 ? 'a chave não tem acesso ao repositório do quadro.' : e.status ? e.message : 'sem conexão com o GitHub.'
+const explica = (e) => e.leitura ? 'o quadro está só para leitura. Falta ligar a gravação.' : e.status === 401 ? 'a chave do GitHub guardada no quadro não vale mais; o dono precisa ligar a gravação de novo (abra o quadro com ?configura=1 no fim do endereço).' : e.status === 403 || e.status === 404 ? 'a chave não tem acesso ao repositório do quadro.' : e.status ? e.message : 'sem conexão com o GitHub.'
 function estado(t, erro) { $('estado').textContent = t; $('estado').classList.toggle('erro', !!erro) }
 
 // ── desenho ──
@@ -389,6 +405,7 @@ async function tira(id, a) {
 async function entra() {
   $('entrada').hidden = true
   $('topo').hidden = $('quadro').hidden = false
+  $('liga').hidden = !!chave
   estado('Carregando…')
   try { await carrega(); desenha(); estado('') } catch (e) {
     if (e.status) { mostraEntrada(explica(e)); return }
@@ -397,7 +414,7 @@ async function entra() {
 }
 // A chave do GitHub fica em chave.json, no repositório do quadro, trancada com a senha (AES-GCM, chave tirada da senha).
 // É uma tranca fraca de propósito (senha curta): serve para não entrar por engano, não para guardar segredo.
-const COFRE = API === 'https://api.github.com' ? `https://raw.githubusercontent.com/${REPO}/${RAMO}/chave.json` : `${API}/raw/chave.json`
+const COFRE = CRU + 'chave.json'
 async function deriva(senha, sal) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(senha), 'PBKDF2', false, ['deriveKey'])
   return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sal, iterations: 600000, hash: 'SHA-256' }, k, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
@@ -416,62 +433,64 @@ async function cofre() {
   if (!r.ok) throw new Error('sem conexão com o GitHub.')
   return r.json()
 }
-async function mostraEntrada(erro) {
+function mostraEntrada(erro, config) {
   $('topo').hidden = $('quadro').hidden = true
   $('entrada').hidden = false
   $('e-nome').value = $('g-nome').value = nome
   $('e-erro').textContent = erro ? 'Não entrou: ' + erro : ''
-  // sem chave guardada ainda (ou com ?configura=1, para trocar a chave ou a senha): tela de configuração
-  let tem = false
-  try { tem = !!(await cofre()) } catch {}
-  const config = !tem || PARAM.has('configura')
+  config = !!config || PARAM.has('configura') // ligar a gravação ou trocar a chave
   $('e-config').hidden = !config
   $('e-normal').hidden = config
 }
 $('e-entrar').onclick = async () => {
   const n = $('e-nome').value.trim(), s = $('e-senha').value
-  if (!n || !s) { $('e-erro').textContent = 'Preencha o nome e a senha.'; return }
-  $('e-erro').textContent = 'Conferindo…'
-  let j
-  try { j = await cofre() } catch (e) { $('e-erro').textContent = 'Não entrou: ' + e.message; return }
-  if (!j) return mostraEntrada('o quadro ainda não foi configurado.')
-  try { chave = await destranca(s, j) } catch { $('e-erro').textContent = 'Senha errada.'; return }
+  if (!n || !s) { $('e-erro').textContent = 'Preencha o nome e o PIN.'; return }
+  if (!(await pinCerto(s))) { $('e-erro').textContent = 'PIN errado.'; return }
+  $('e-erro').textContent = 'Entrando…'
+  chave = ''
+  try { const j = await cofre(); if (j) chave = await destranca(s, j) } catch {} // sem chave guardada (ou trancada com outra senha): só leitura
   guarda('nome', (nome = n))
-  guarda('chave', chave)
+  guarda('entrou', '1')
+  chave ? guarda('chave', chave) : guarda('chave', null)
   $('e-senha').value = ''
   entra()
 }
 $('e-senha').onkeydown = (e) => { if (e.key === 'Enter') $('e-entrar').click() }
 $('g-salva').onclick = async () => {
   const n = $('g-nome').value.trim(), k = $('g-chave').value.trim(), s = $('g-senha').value
-  if (!n || !k || !s) { $('e-erro').textContent = 'Preencha o nome, a chave e a senha.'; return }
-  $('e-erro').textContent = 'Configurando…'
+  if (!n || !k || !s) { $('e-erro').textContent = 'Preencha o nome, a chave e o PIN.'; return }
+  if (!(await pinCerto(s))) { $('e-erro').textContent = 'PIN errado.'; return }
+  $('e-erro').textContent = 'Ligando…'
   chave = k
   try {
     await carrega() // a chave precisa abrir o quadro
     let antigo
     try { antigo = (await gh('GET', `contents/chave.json?ref=${RAMO}`)).sha } catch (e) { if (e.status !== 404) throw e }
-    await gh('PUT', 'contents/chave.json', { message: `chave do quadro trancada com a senha (${n})`, branch: RAMO, sha: antigo, content: b64(new TextEncoder().encode(JSON.stringify(await tranca(s, k)) + '\n')) })
-  } catch (e) { chave = ''; $('e-erro').textContent = 'Não configurou: ' + (e.status === 401 ? 'essa chave do GitHub não vale.' : explica(e)); return }
+    await gh('PUT', 'contents/chave.json', { message: `chave do quadro trancada com o PIN (${n})`, branch: RAMO, sha: antigo, content: b64(new TextEncoder().encode(JSON.stringify(await tranca(s, k)) + '\n')) })
+  } catch (e) { chave = guarda('chave'); $('e-erro').textContent = 'Não ligou: ' + (e.status === 401 ? 'essa chave do GitHub não vale.' : explica(e)); return }
   guarda('nome', (nome = n))
   guarda('chave', chave)
+  guarda('entrou', '1')
   $('g-chave').value = $('g-senha').value = ''
   history.replaceState(null, '', location.pathname + (PARAM.get('api') ? '?api=' + PARAM.get('api') : ''))
   PARAM.delete('configura')
   entra()
 }
-$('sair').onclick = () => { if (confirm('Sair deste navegador? Para voltar, é só digitar a senha de novo.')) { guarda('chave', null); chave = ''; Q = null; mostraEntrada() } }
+$('sair').onclick = () => { if (confirm('Sair deste navegador? Para voltar, é só digitar o PIN de novo.')) { guarda('chave', null); guarda('entrou', null); chave = ''; sha = ''; Q = null; mostraEntrada() } }
 async function atualiza() {
-  if (!chave || !Q || ocupado || ficha.open) return
+  if (!Q || ocupado || ficha.open) return
   const antes = sha
   try { await carrega(); if (sha !== antes) desenha(); if ($('estado').classList.contains('erro') || $('estado').textContent === 'Carregando…') estado('') } catch (e) { estado('Não atualizou: ' + explica(e), true) }
 }
 $('atualiza').onclick = async () => { estado('Carregando…'); await atualiza(); if (!$('estado').classList.contains('erro')) estado('Atualizado') }
+$('liga').onclick = () => mostraEntrada('', true)
+$('g-volta').onclick = () => { PARAM.delete('configura'); guarda('entrou') && nome ? entra() : mostraEntrada() }
 $('novo-topo').onclick = () => abre('', 'fazer')
 $('f-quem').onchange = $('f-marco').onchange = desenha
 setInterval(() => { if (!document.hidden) atualiza() }, 45000)
 addEventListener('visibilitychange', () => { if (!document.hidden) atualiza() })
-chave && nome && !PARAM.has('configura') ? entra() : mostraEntrada()
+if ((chave || guarda('entrou')) && nome && !PARAM.has('configura')) entra()
+else mostraEntrada()
 </script>
 </body>
 </html>
