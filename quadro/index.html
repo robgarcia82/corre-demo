@@ -60,6 +60,9 @@
   #anexos li.img { flex-wrap: wrap; }
   #entrada { max-width: 460px; margin: 8vh auto; padding: 0 16px; }
   #entrada ol { padding-left: 18px; color: var(--fraco); }
+  .com-copia { position: relative; }
+  .com-copia textarea { padding-right: 78px; }
+  #c-copia { position: absolute; top: 6px; right: 6px; padding: 3px 9px; font-size: 12px; color: var(--fraco); }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -113,7 +116,7 @@
     <label for="c-titulo">Título</label>
     <input id="c-titulo" required maxlength="140" />
     <label for="c-desc">Descrição</label>
-    <textarea id="c-desc"></textarea>
+    <div class="com-copia"><textarea id="c-desc"></textarea><button type="button" id="c-copia" title="Copiar a descrição">Copiar</button></div>
     <div class="linha">
       <div><label for="c-coluna">Coluna</label><select id="c-coluna"></select></div>
       <div><label for="c-quem">Responsável</label><select id="c-quem"></select></div>
@@ -485,6 +488,12 @@ async function atualiza() {
 $('atualiza').onclick = async () => { estado('Carregando…'); await atualiza(); if (!$('estado').classList.contains('erro')) estado('Atualizado') }
 $('liga').onclick = () => mostraEntrada('', true)
 $('g-volta').onclick = () => { PARAM.delete('configura'); guarda('entrou') && nome ? entra() : mostraEntrada() }
+$('c-copia').onclick = async () => {
+  const t = $('c-desc'), b = $('c-copia')
+  try { await navigator.clipboard.writeText(t.value) } catch { t.select(); document.execCommand('copy'); getSelection().removeAllRanges() }
+  b.textContent = 'Copiado'
+  setTimeout(() => (b.textContent = 'Copiar'), 1500)
+}
 $('novo-topo').onclick = () => abre('', 'fazer')
 $('f-quem').onchange = $('f-marco').onchange = desenha
 setInterval(() => { if (!document.hidden) atualiza() }, 45000)
