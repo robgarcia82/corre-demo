@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; connect-src https://api.github.com http://localhost:*" />
+<title>Corre · quadro</title>
+<style>
+  :root { --fundo: #0b0e14; --painel: #141923; --cartao: #1d2431; --borda: #2a3345; --texto: #e6e9ef; --fraco: #8d97aa; --destaque: #ffcf4a; --perigo: #ff6b6b; --ok: #6fd08c; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; display: flex; flex-direction: column; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { background: var(--cartao); border: 1px solid var(--borda); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--fraco); }
+  button.principal { background: var(--destaque); border-color: var(--destaque); color: #1a1400; font-weight: 600; }
+  button.perigo { color: var(--perigo); }
+  button.liso { background: none; border: none; padding: 2px 6px; color: var(--fraco); }
+  input, select, textarea { background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 7px 9px; width: 100%; }
+  :focus-visible { outline: 2px solid var(--destaque); outline-offset: 1px; }
+  label { display: block; color: var(--fraco); font-size: 12px; margin: 12px 0 4px; }
+  a { color: #8ab4ff; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--borda); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  header h1 span { color: var(--destaque); }
+  header select { width: auto; padding: 5px 8px; }
+  #estado { color: var(--fraco); margin-left: auto; }
+  #estado.erro { color: var(--perigo); }
+  #quadro { flex: 1; display: flex; gap: 12px; padding: 14px 16px; overflow-x: auto; align-items: flex-start; }
+  .coluna { flex: 0 0 280px; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; display: flex; flex-direction: column; max-height: 100%; }
+  .coluna h2 { font-size: 13px; margin: 0; padding: 10px 12px 6px; display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fraco); }
+  .lista { padding: 4px 8px; overflow-y: auto; min-height: 30px; flex: 1; }
+  .coluna.alvo { border-color: var(--destaque); }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 9px 10px; margin: 0 0 8px; cursor: pointer; }
+  .cartao:hover { border-color: var(--fraco); }
+  .cartao.arrastando { opacity: 0.4; }
+  .cartao.solta { border-color: var(--ok); border-style: dashed; }
+  .cartao.antes { box-shadow: 0 -3px 0 var(--destaque); }
+  .cartao .titulo { font-weight: 600; overflow-wrap: anywhere; }
+  .fichas { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .ficha { font-size: 11px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--borda); color: var(--fraco); }
+  .ficha.marco { color: var(--destaque); border-color: #5a4a14; }
+  .ficha.quem { color: var(--ok); border-color: #24492f; }
+  .novo { margin: 0 8px 8px; text-align: left; color: var(--fraco); background: none; border-style: dashed; }
+  dialog { background: var(--painel); color: var(--texto); border: 1px solid var(--borda); border-radius: 12px; padding: 18px; width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+  dialog.solta { border-color: var(--ok); }
+  textarea { min-height: 130px; resize: vertical; }
+  .linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .botoes { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .botoes .fim { margin-left: auto; }
+  #anexos { list-style: none; margin: 0; padding: 0; }
+  #anexos li { display: flex; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--borda); }
+  #anexos .nome { flex: 1; overflow-wrap: anywhere; }
+  #anexos small, .dica { color: var(--fraco); font-size: 12px; }
+  #anexos img { max-width: 100%; max-height: 260px; display: block; margin: 6px 0; border-radius: 6px; }
+  #anexos li.img { flex-wrap: wrap; }
+  #entrada { max-width: 460px; margin: 8vh auto; padding: 0 16px; }
+  #entrada ol { padding-left: 18px; color: var(--fraco); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<section id="entrada" hidden>
+  <h1>Corre · quadro</h1>
+  <p>O quadro de tarefas do Corre. Os cartões e os arquivos ficam num repositório privado do GitHub; para entrar, cole a chave de acesso.</p>
+  <label for="e-nome">Seu nome</label>
+  <input id="e-nome" autocomplete="name" placeholder="Roberto ou Renato" />
+  <label for="e-chave">Chave de acesso (token do GitHub)</label>
+  <input id="e-chave" type="password" autocomplete="off" />
+  <p class="dica">A chave fica guardada só neste navegador. Ela não vai para nenhum outro lugar além do GitHub.</p>
+  <div class="botoes"><button class="principal" id="e-entrar">Entrar</button></div>
+  <p id="e-erro" class="dica" style="color: var(--perigo)"></p>
+  <details>
+    <summary>Como criar a chave (só o dono do repositório)</summary>
+    <ol>
+      <li>No GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+      <li>Repository access: Only select repositories → <b>corre-quadro</b>.</li>
+      <li>Permissions → Repository permissions → Contents: <b>Read and write</b>.</li>
+      <li>Gere, copie e cole aqui. Para o parceiro, gere outra igual e mande por um canal privado.</li>
+    </ol>
+  </details>
+</section>
+
+<header id="topo" hidden>
+  <h1><span>Corre</span> · quadro</h1>
+  <select id="f-quem" aria-label="Filtrar por pessoa"></select>
+  <select id="f-marco" aria-label="Filtrar por marco"></select>
+  <span id="estado" role="status"></span>
+  <button id="atualiza">Atualizar</button>
+  <button id="sair" class="liso">Sair</button>
+</header>
+<main id="quadro" hidden></main>
+
+<dialog id="ficha">
+  <form method="dialog" id="f">
+    <label for="c-titulo">Título</label>
+    <input id="c-titulo" required maxlength="140" />
+    <label for="c-desc">Descrição</label>
+    <textarea id="c-desc"></textarea>
+    <div class="linha">
+      <div><label for="c-coluna">Coluna</label><select id="c-coluna"></select></div>
+      <div><label for="c-quem">Responsável</label><select id="c-quem"></select></div>
+      <div><label for="c-marco">Marco</label><select id="c-marco"></select></div>
+      <div><label for="c-area">Área</label><select id="c-area"></select></div>
+    </div>
+    <div id="c-anexos">
+      <label>Arquivos</label>
+      <ul id="anexos"></ul>
+      <input id="c-arquivos" type="file" multiple hidden />
+      <div class="botoes" style="margin-top: 8px"><button type="button" id="c-envia">Enviar arquivos</button><span class="dica">ou arraste para cá (qualquer tipo, zip também; até 50 MB cada)</span></div>
+    </div>
+    <p class="dica" id="c-info"></p>
+    <div class="botoes">
+      <button class="principal" id="c-salva" value="salva">Salvar</button>
+      <button type="button" id="c-fecha">Fechar</button>
+      <button type="button" class="perigo fim" id="c-apaga">Apagar cartão</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict'
+const REPO = 'robgarcia82/corre-quadro', RAMO = 'main', MAX = 50 * 1024 * 1024
+const PARAM = new URLSearchParams(location.search)
+// só na máquina de quem desenvolve: ?api=http://localhost:PORTA aponta para um GitHub de mentira, para testar
+const NA_MAQUINA = ['localhost', '127.0.0.1'].includes(location.hostname)
+const API = NA_MAQUINA && /^http:\/\/localhost:\d+$/.test(PARAM.get('api') || '') ? PARAM.get('api') : 'https://api.github.com'
+const $ = (id) => document.getElementById(id)
+const guarda = (k, v) => (v === undefined ? localStorage.getItem('quadro.' + k) || '' : v === null ? localStorage.removeItem('quadro.' + k) : localStorage.setItem('quadro.' + k, v))
+let chave = guarda('chave'), nome = guarda('nome')
+let Q = null, sha = '', ocupado = 0, aberto = null // aberto: id do cartão na ficha ('' = novo)
+
+// ── GitHub ──
+function b64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s) }
+const deB64 = (t) => Uint8Array.from(atob(t.replace(/\s/g, '')), (c) => c.charCodeAt(0))
+const caminho = (p) => p.split('/').map(encodeURIComponent).join('/')
+async function gh(metodo, rota, corpo, cru) {
+  const r = await fetch(`${API}/repos/${REPO}/${rota}`, {
+    method: metodo, cache: 'no-store',
+    headers: { Authorization: `Bearer ${chave}`, Accept: cru ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+    body: corpo ? JSON.stringify(corpo) : undefined,
+  })
+  if (!r.ok) { const e = new Error(`GitHub respondeu ${r.status}`); e.status = r.status; throw e }
+  return cru ? r.blob() : r.status === 204 ? null : r.json()
+}
+async function carrega() {
+  const j = await gh('GET', `contents/quadro.json?ref=${RAMO}`)
+  const texto = j.content ? j.content : (await gh('GET', `git/blobs/${j.sha}`)).content // acima de 1 MB o conteúdo vem pelo blob
+  Q = JSON.parse(new TextDecoder().decode(deB64(texto)))
+  sha = j.sha
+}
+/** Toda mudança é uma função aplicada em cima do quadro mais novo: se o parceiro salvou no meio, busca de novo e reaplica. */
+async function muda(fn, mensagem) {
+  ocupado++
+  estado('Salvando…')
+  try {
+    fn(Q) // na tela, na hora
+    desenha()
+    for (let vez = 0; ; vez++) {
+      await carrega()
+      fn(Q)
+      try {
+        const r = await gh('PUT', 'contents/quadro.json', { message: `${mensagem} (${nome})`, branch: RAMO, sha, content: b64(new TextEncoder().encode(JSON.stringify(Q, null, 2) + '\n')) })
+        sha = r.content.sha
+        break
+      } catch (e) { if ((e.status !== 409 && e.status !== 422) || vez >= 3) throw e }
+    }
+    estado('Salvo')
+  } catch (e) {
+    estado('Não salvou: ' + explica(e), true)
+    try { await carrega() } catch {}
+  } finally { ocupado--; desenha() }
+}
+const explica = (e) => e.status === 401 ? 'a chave não vale (errada ou vencida).' : e.status === 403 || e.status === 404 ? 'a chave não tem acesso ao repositório do quadro.' : e.status ? e.message : 'sem conexão com o GitHub.'
+function estado(t, erro) { $('estado').textContent = t; $('estado').classList.toggle('erro', !!erro) }
+
+// ── desenho ──
+function el(tag, props, ...filhos) {
+  const n = Object.assign(document.createElement(tag), props || {})
+  for (const f of filhos) if (f != null) n.append(f)
+  return n
+}
+const agora = () => new Date().toISOString()
+const novoId = () => 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36)
+const tamanho = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB')
+const marcoDe = (n) => Q.cartoes.find((c) => c.coluna === 'marcos' && c.marco === n)
+function opcoes(sel, lista, valor) {
+  sel.replaceChildren(...lista.map(([v, t]) => el('option', { value: v, textContent: t })))
+  sel.value = lista.some(([v]) => String(v) === String(valor)) ? valor : lista[0][0]
+}
+const marcos = () => [...new Set(Q.cartoes.map((c) => c.marco).filter(Boolean))].sort((a, b) => a - b)
+function desenha() {
+  if (!Q) return
+  const fq = $('f-quem').value, fm = $('f-marco').value
+  opcoes($('f-quem'), [['', 'Todo mundo'], ...Q.pessoas.map((p) => [p, p]), ['-', 'Sem responsável']], fq)
+  opcoes($('f-marco'), [['', 'Todos os marcos'], ...marcos().map((m) => [m, 'Marco ' + m])], fm)
+  const passa = (c) => (!fq || (fq === '-' ? !c.quem : c.quem === fq)) && (!fm || String(c.marco) === fm)
+  $('quadro').replaceChildren(...Q.colunas.map((col) => {
+    const cartoes = Q.cartoes.filter((c) => c.coluna === col.id && passa(c))
+    const lista = el('div', { className: 'lista' }, ...cartoes.map(cartao))
+    const caixa = el('section', { className: 'coluna' }, el('h2', null, col.nome, el('span', { textContent: cartoes.length })), lista,
+      el('button', { className: 'novo', textContent: '+ cartão', onclick: () => abre('', col.id) }))
+    caixa.dataset.coluna = col.id
+    arrastavelColuna(caixa, lista)
+    return caixa
+  }))
+}
+function cartao(c) {
+  const n = el('article', { className: 'cartao', draggable: true, tabIndex: 0 }, el('div', { className: 'titulo', textContent: c.titulo }))
+  const fichas = el('div', { className: 'fichas' })
+  if (c.marco && c.coluna !== 'marcos') fichas.append(el('span', { className: 'ficha marco', textContent: 'Marco ' + c.marco }))
+  if (c.area) fichas.append(el('span', { className: 'ficha', textContent: c.area }))
+  if (c.quem) fichas.append(el('span', { className: 'ficha quem', textContent: c.quem }))
+  if (c.anexos.length) fichas.append(el('span', { className: 'ficha', textContent: c.anexos.length + (c.anexos.length > 1 ? ' arquivos' : ' arquivo') }))
+  if (fichas.children.length) n.append(fichas)
+  n.dataset.id = c.id
+  n.onclick = () => abre(c.id)
+  n.onkeydown = (e) => { if (e.key === 'Enter') abre(c.id) }
+  n.ondragstart = (e) => { e.dataTransfer.setData('text/x-cartao', c.id); e.dataTransfer.effectAllowed = 'move'; n.classList.add('arrastando') }
+  n.ondragend = () => n.classList.remove('arrastando')
+  // soltar arquivos em cima do cartão anexa neles
+  n.ondragover = (e) => { if (temArquivo(e)) { e.preventDefault(); e.stopPropagation(); n.classList.add('solta') } }
+  n.ondragleave = () => n.classList.remove('solta')
+  n.ondrop = (e) => { if (!temArquivo(e)) return; e.preventDefault(); e.stopPropagation(); n.classList.remove('solta'); envia(c.id, [...e.dataTransfer.files]) }
+  return n
+}
+const temArquivo = (e) => [...e.dataTransfer.types].includes('Files')
+const temCartao = (e) => [...e.dataTransfer.types].includes('text/x-cartao')
+function arrastavelColuna(caixa, lista) {
+  const limpa = () => { caixa.classList.remove('alvo'); lista.querySelectorAll('.antes').forEach((x) => x.classList.remove('antes')) }
+  const depoisDe = (y) => [...lista.querySelectorAll('.cartao:not(.arrastando)')].find((x) => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2 })
+  caixa.ondragover = (e) => {
+    if (!temCartao(e)) return
+    e.preventDefault()
+    limpa()
+    caixa.classList.add('alvo')
+    depoisDe(e.clientY)?.classList.add('antes')
+  }
+  caixa.ondragleave = (e) => { if (!caixa.contains(e.relatedTarget)) limpa() }
+  caixa.ondrop = (e) => {
+    if (!temCartao(e)) return
+    e.preventDefault()
+    const id = e.dataTransfer.getData('text/x-cartao'), antes = depoisDe(e.clientY)?.dataset.id || '', col = caixa.dataset.coluna
+    limpa()
+    if (id === antes) return
+    const c = Q.cartoes.find((x) => x.id === id)
+    muda((q) => move(q, id, col, antes), `move "${c.titulo}" para ${Q.colunas.find((x) => x.id === col).nome}`)
+  }
+}
+function move(q, id, coluna, antes) {
+  const i = q.cartoes.findIndex((x) => x.id === id)
+  if (i < 0) return
+  const [c] = q.cartoes.splice(i, 1)
+  if (c.coluna !== coluna) { c.coluna = coluna; c.mudou = agora(); c.por = nome }
+  const j = antes ? q.cartoes.findIndex((x) => x.id === antes) : -1
+  if (j >= 0) q.cartoes.splice(j, 0, c)
+  else q.cartoes.push(c)
+}
+
+// ── ficha do cartão ──
+function abre(id, coluna) {
+  const c = id ? Q.cartoes.find((x) => x.id === id) : { titulo: '', descricao: '', coluna, quem: '', marco: 0, area: '', anexos: [] }
+  if (!c) return
+  aberto = id
+  $('c-titulo').value = c.titulo
+  $('c-desc').value = c.descricao
+  opcoes($('c-coluna'), Q.colunas.map((x) => [x.id, x.nome]), c.coluna)
+  opcoes($('c-quem'), [['', 'Ninguém'], ...Q.pessoas.map((p) => [p, p])], c.quem)
+  opcoes($('c-marco'), [[0, 'Nenhum'], ...[1, 2, 3, 4, 5, 6].map((m) => [m, 'Marco ' + m + (marcoDe(m) ? ': ' + marcoDe(m).titulo.replace(/^Marco \d+:\s*/, '') : '')])], c.marco)
+  opcoes($('c-area'), [['', 'Nenhuma'], ...Q.areas.map((a) => [a, a])], c.area)
+  $('c-anexos').hidden = $('c-apaga').hidden = !id // arquivo só depois que o cartão existe
+  $('c-info').textContent = id ? `Última mudança: ${c.por || '?'}, ${new Date(c.mudou).toLocaleString('pt-BR')}` : 'Salve o cartão para poder enviar arquivos.'
+  listaAnexos(c)
+  $('ficha').showModal()
+}
+function listaAnexos(c) {
+  $('anexos').replaceChildren(...c.anexos.map((a) => {
+    const li = el('li', null, el('span', { className: 'nome', textContent: a.nome }), el('small', { textContent: `${tamanho(a.tamanho)} · ${a.por || ''}` }),
+      el('button', { type: 'button', textContent: 'Baixar', onclick: () => baixa(a) }),
+      el('button', { type: 'button', className: 'liso', textContent: 'Tirar', onclick: () => tira(c.id, a) }))
+    if (/\.(png|jpe?g|gif|webp)$/i.test(a.nome) && a.tamanho < 6 * 1048576) {
+      li.classList.add('img')
+      li.insertBefore(el('button', { type: 'button', textContent: 'Ver', onclick: async (e) => {
+        e.target.disabled = true
+        try { const im = el('img', { alt: a.nome, src: URL.createObjectURL(await gh('GET', `contents/${caminho(a.caminho)}?ref=${RAMO}`, null, true)) }); im.style.flexBasis = '100%'; li.append(im) } catch (x) { estado('Não abriu: ' + explica(x), true); e.target.disabled = false }
+      } }), li.children[2])
+    }
+    return li
+  }))
+}
+$('f').onsubmit = (e) => {
+  e.preventDefault()
+  const v = { titulo: $('c-titulo').value.trim(), descricao: $('c-desc').value, coluna: $('c-coluna').value, quem: $('c-quem').value, marco: +$('c-marco').value, area: $('c-area').value }
+  if (!v.titulo) return
+  const id = aberto || novoId(), novo = !aberto
+  $('ficha').close()
+  muda((q) => {
+    let c = q.cartoes.find((x) => x.id === id)
+    if (!c) { if (!novo) return; c = { id, anexos: [], criado: agora() }; q.cartoes.push(c) }
+    const mudouColuna = c.coluna && c.coluna !== v.coluna
+    Object.assign(c, v, { mudou: agora(), por: nome })
+    if (mudouColuna) move(q, id, v.coluna, '') // trocou de coluna pela ficha: vai para o fim dela
+  }, `${novo ? 'cria' : 'edita'} "${v.titulo}"`)
+}
+$('c-fecha').onclick = () => $('ficha').close()
+$('c-apaga').onclick = async () => {
+  const c = Q.cartoes.find((x) => x.id === aberto)
+  if (!c || !confirm(`Apagar o cartão "${c.titulo}"${c.anexos.length ? ' e os arquivos dele' : ''}? Não dá para desfazer pelo quadro.`)) return
+  $('ficha').close()
+  for (const a of c.anexos) await apagaArquivo(a)
+  muda((q) => { q.cartoes = q.cartoes.filter((x) => x.id !== c.id) }, `apaga "${c.titulo}"`)
+}
+
+// ── arquivos ──
+$('c-envia').onclick = () => $('c-arquivos').click()
+$('c-arquivos').onchange = (e) => { envia(aberto, [...e.target.files]); e.target.value = '' }
+const ficha = $('ficha')
+ficha.ondragover = (e) => { if (aberto && temArquivo(e)) { e.preventDefault(); ficha.classList.add('solta') } }
+ficha.ondragleave = () => ficha.classList.remove('solta')
+ficha.ondrop = (e) => { if (!aberto || !temArquivo(e)) return; e.preventDefault(); ficha.classList.remove('solta'); envia(aberto, [...e.dataTransfer.files]) }
+// soltar arquivo fora de um cartão não pode trocar a página pelo arquivo
+addEventListener('dragover', (e) => { if (temArquivo(e)) e.preventDefault() })
+addEventListener('drop', (e) => { if (temArquivo(e)) e.preventDefault() })
+async function envia(id, arquivos) {
+  const c = Q.cartoes.find((x) => x.id === id)
+  if (!c || !arquivos.length) return
+  ocupado++
+  try {
+    for (const [i, f] of arquivos.entries()) {
+      if (f.size > MAX) { alert(`"${f.name}" tem ${tamanho(f.size)}. O limite é 50 MB por arquivo.`); continue }
+      if (f.size === 0) continue
+      estado(`Enviando ${f.name} (${i + 1} de ${arquivos.length})…`)
+      const limpo = f.name.normalize('NFKD').replace(/[^\w.\- ]+/g, '').trim().replace(/\s+/g, '-') || 'arquivo'
+      const a = { nome: f.name, caminho: `arquivos/${id}/${Date.now().toString(36)}-${limpo}`, tamanho: f.size, por: nome, quando: agora() }
+      await gh('PUT', `contents/${caminho(a.caminho)}`, { message: `arquivo "${f.name}" em "${c.titulo}" (${nome})`, branch: RAMO, content: b64(new Uint8Array(await f.arrayBuffer())) })
+      await muda((q) => { const x = q.cartoes.find((y) => y.id === id); if (x && !x.anexos.some((y) => y.caminho === a.caminho)) { x.anexos.push(a); x.mudou = agora(); x.por = nome } }, `anexa "${f.name}" em "${c.titulo}"`)
+    }
+  } catch (e) { estado('Não enviou: ' + explica(e), true) } finally {
+    ocupado--
+    const atual = Q.cartoes.find((x) => x.id === id)
+    if (atual && aberto === id && ficha.open) listaAnexos(atual)
+  }
+}
+async function baixa(a) {
+  estado(`Baixando ${a.nome}…`)
+  try {
+    const url = URL.createObjectURL(await gh('GET', `contents/${caminho(a.caminho)}?ref=${RAMO}`, null, true))
+    el('a', { href: url, download: a.nome }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+    estado('')
+  } catch (e) { estado('Não baixou: ' + explica(e), true) }
+}
+async function apagaArquivo(a) {
+  try {
+    const j = await gh('GET', `contents/${caminho(a.caminho)}?ref=${RAMO}`)
+    await gh('DELETE', `contents/${caminho(a.caminho)}`, { message: `tira o arquivo "${a.nome}" (${nome})`, branch: RAMO, sha: j.sha })
+  } catch (e) { if (e.status !== 404) throw e } // já não estava lá
+}
+async function tira(id, a) {
+  if (!confirm(`Tirar o arquivo "${a.nome}" do cartão? Ele é apagado do quadro.`)) return
+  ocupado++
+  try {
+    await apagaArquivo(a)
+    await muda((q) => { const x = q.cartoes.find((y) => y.id === id); if (x) { x.anexos = x.anexos.filter((y) => y.caminho !== a.caminho); x.mudou = agora(); x.por = nome } }, `tira "${a.nome}"`)
+  } catch (e) { estado('Não tirou: ' + explica(e), true) } finally {
+    ocupado--
+    const atual = Q.cartoes.find((x) => x.id === id)
+    if (atual && aberto === id && ficha.open) listaAnexos(atual)
+  }
+}
+
+// ── entrada e atualização ──
+async function entra() {
+  $('entrada').hidden = true
+  $('topo').hidden = $('quadro').hidden = false
+  estado('Carregando…')
+  try { await carrega(); desenha(); estado('') } catch (e) {
+    if (e.status) { mostraEntrada(explica(e)); return }
+    estado('Sem conexão com o GitHub. Tente Atualizar.', true)
+  }
+}
+function mostraEntrada(erro) {
+  $('topo').hidden = $('quadro').hidden = true
+  $('entrada').hidden = false
+  $('e-nome').value = nome
+  $('e-erro').textContent = erro ? 'Não entrou: ' + erro : ''
+}
+$('e-entrar').onclick = () => {
+  const n = $('e-nome').value.trim(), k = $('e-chave').value.trim()
+  if (!n || !k) { $('e-erro').textContent = 'Preencha o nome e a chave.'; return }
+  guarda('nome', (nome = n))
+  guarda('chave', (chave = k))
+  $('e-chave').value = ''
+  entra()
+}
+$('sair').onclick = () => { if (confirm('Sair apaga a chave deste navegador. Para voltar, é preciso colar de novo.')) { guarda('chave', null); chave = ''; Q = null; mostraEntrada() } }
+async function atualiza() {
+  if (!chave || !Q || ocupado || ficha.open) return
+  const antes = sha
+  try { await carrega(); if (sha !== antes) desenha(); if ($('estado').classList.contains('erro') || $('estado').textContent === 'Carregando…') estado('') } catch (e) { estado('Não atualizou: ' + explica(e), true) }
+}
+$('atualiza').onclick = async () => { estado('Carregando…'); await atualiza(); if (!$('estado').classList.contains('erro')) estado('Atualizado') }
+$('f-quem').onchange = $('f-marco').onchange = desenha
+setInterval(() => { if (!document.hidden) atualiza() }, 45000)
+addEventListener('visibilitychange', () => { if (!document.hidden) atualiza() })
+chave && nome ? entra() : mostraEntrada()
+</script>
+</body>
+</html>
